@@ -25,6 +25,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.ssl.SslAutoConfiguration;
 import org.springframework.boot.autoconfigure.task.TaskExecutionAutoConfiguration;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
 import org.springframework.boot.http.client.HttpClientSettings;
 import org.springframework.boot.http.client.autoconfigure.blocking.BlockingHttpClientAutoConfiguration;
@@ -58,6 +59,7 @@ import org.springframework.web.client.RestClient.Builder;
 		SslAutoConfiguration.class })
 @ConditionalOnClass(RestClient.class)
 @Conditional(NotReactiveWebApplicationOrVirtualThreadsExecutorEnabledCondition.class)
+@EnableConfigurationProperties(RestClientProperties.class)
 public final class RestClientAutoConfiguration {
 
 	@Bean
@@ -78,12 +80,14 @@ public final class RestClientAutoConfiguration {
 	RestClientBuilderConfigurer restClientBuilderConfigurer(ResourceLoader resourceLoader,
 			ObjectProvider<ClientHttpRequestFactoryBuilder<?>> clientHttpRequestFactoryBuilder,
 			ObjectProvider<HttpClientSettings> httpClientSettings,
-			ObjectProvider<RestClientCustomizer> customizerProvider) {
+			ObjectProvider<RestClientCustomizer> customizerProvider,
+			RestClientProperties properties) {
 		return new RestClientBuilderConfigurer(
 				clientHttpRequestFactoryBuilder
-					.getIfAvailable(() -> ClientHttpRequestFactoryBuilder.detect(resourceLoader.getClassLoader())),
+						.getIfAvailable(() -> ClientHttpRequestFactoryBuilder.detect(resourceLoader.getClassLoader())),
 				httpClientSettings.getIfAvailable(HttpClientSettings::defaults),
-				customizerProvider.orderedStream().toList());
+				customizerProvider.orderedStream().toList(),
+				properties);
 	}
 
 	@Bean

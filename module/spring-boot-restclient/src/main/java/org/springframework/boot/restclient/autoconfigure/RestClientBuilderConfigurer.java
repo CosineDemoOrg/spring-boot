@@ -18,10 +18,16 @@ package org.springframework.boot.restclient.autoconfigure;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
 
+import org.springframework.boot.context.properties.PropertyMapper;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
 import org.springframework.boot.http.client.HttpClientSettings;
+import org.springframework.boot.http.client.autoconfigure.ApiversionProperties;
+import org.springframework.boot.http.client.autoconfigure.PropertiesApiVersionInserter;
 import org.springframework.boot.restclient.RestClientCustomizer;
+import org.springframework.http.HttpHeaders;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClient.Builder;
 
@@ -43,15 +49,19 @@ public class RestClientBuilderConfigurer {
 
 	private final List<RestClientCustomizer> customizers;
 
+	private final RestClientProperties properties;
+
 	public RestClientBuilderConfigurer() {
-		this(ClientHttpRequestFactoryBuilder.detect(), HttpClientSettings.defaults(), Collections.emptyList());
+		this(ClientHttpRequestFactoryBuilder.detect(), HttpClientSettings.defaults(), Collections.emptyList(),
+				new RestClientProperties());
 	}
 
 	RestClientBuilderConfigurer(ClientHttpRequestFactoryBuilder<?> requestFactoryBuilder,
-			HttpClientSettings clientSettings, List<RestClientCustomizer> customizers) {
+			HttpClientSettings clientSettings, List<RestClientCustomizer> customizers, RestClientProperties properties) {
 		this.requestFactoryBuilder = requestFactoryBuilder;
 		this.clientSettings = clientSettings;
 		this.customizers = customizers;
+		this.properties = properties;
 	}
 
 	/**
@@ -62,8 +72,25 @@ public class RestClientBuilderConfigurer {
 	 */
 	public RestClient.Builder configure(RestClient.Builder builder) {
 		builder.requestFactory(this.requestFactoryBuilder.build(this.clientSettings));
+		applyProperties(builder, this.properties);
 		applyCustomizers(builder);
 		return builder;
+	}
+
+	private void applyProperties(RestClient.Builder builder, RestClientProperties properties) {
+		if (properties == null) {
+			return;
+		}
+		PropertyMapper map = PropertyMapper.get();
+		map.from(properties::getBaseUrl).whenHasText().to(builder::baseUrl);
+		map.from(properties::getDefaultHeader).as(this::putAllHeaders).to(builder::defaultHeaders);
+		map.from(properties::getApiversion).as(ApiversionProperties::getDefaultVersion).to(builder::defaultApiVersion);
+		map.from(properties::getApiversion).as(ApiversionProperties::getInsert).as(PropertiesApiVersionInserter::get)
+				.to(builder::apiVersionInserter);
+	}
+
+	private Consumer<HttpHeaders> putAllHeaders(Map<String, List<String>> defaultHeaders) {
+		return (httpHeaders) -> httpHeaders.putAll(defaultHeaders);
 	}
 
 	private void applyCustomizers(RestClient.Builder builder) {
